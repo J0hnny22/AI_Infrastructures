@@ -1,0 +1,34 @@
+services:
+  bronze:
+    build: ./bronze
+    environment:
+      SOURCE_BASE_URL: https://github.com/J0hnny22/synthetic-healthcare-data/releases/download/v1.0.0
+    volumes:
+      - ./data/bronze:/data/bronze
+  silver:
+    build: ./silver
+    depends_on:
+      bronze:
+        condition: service_completed_successfully
+    volumes:
+      - ./data/bronze:/data/bronze:ro
+      - ./data/silver:/data/silver
+  gold:
+    build: ./gold
+    depends_on:
+      silver:
+        condition: service_completed_successfully
+    volumes:
+      - ./data/silver:/data/silver:ro
+      - ./data/gold:/data/gold
+  serving:
+    build: ./serving
+    depends_on:
+      gold:
+        condition: service_completed_successfully
+    volumes:
+      - ./data/gold:/data/gold:ro
+      - ./data/serving:/data/serving
+    ports:
+      - "127.0.0.1:8000:8000"
+
