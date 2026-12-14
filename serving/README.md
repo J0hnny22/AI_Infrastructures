@@ -5,5 +5,5 @@
 Build: `docker build -t mediflow-serving ./serving`.
 Test: `docker run --rm mediflow-serving python -m unittest discover -v`.
 
-The root `docker-compose.yml` defines the four services and their success-dependent execution order. No fifth database container is needed.
+The standalone Serving image uses the SQLite loader above. In Compose, Serving connects to the dedicated [PostgreSQL service](../postgres/README.md). The API routes are shared by both database backends.
 

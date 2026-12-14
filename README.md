@@ -18,7 +18,7 @@ flowchart TD
     V[Container 2: Silver - Cleaning] -->|silver.db and quality reports| G
     G[Container 3: Gold - Analytics] -->|gold.db and manifest| L
     L[Container 4: Serving - Loading and API] --> A[FastAPI REST API / Swagger UI]
-    L --> D[(healthcare.db)]
+    L --> D[(Container 5: PostgreSQL)]
     classDef bronze fill:#a56b46,color:#fff,stroke:#855132
     classDef silver fill:#697887,color:#fff,stroke:#536170
     classDef gold fill:#d5b04a,color:#222,stroke:#a78732
@@ -27,7 +27,7 @@ flowchart TD
     class G gold
 ```
 
-The project uses exactly four Docker containers. Bronze, Silver and Gold run sequentially and exit when complete; Serving remains running to expose the API. Each layer stores its output locally and reads the preceding layer in read-only mode.
+Bronze, Silver and Gold run sequentially and exit when complete. Serving loads Gold into a dedicated PostgreSQL container and remains running to expose the API. Each layer stores its output locally and reads the preceding layer in read-only mode. PostgreSQL uses a persistent Docker volume.
 
 ## Team and responsibilities
 
@@ -66,21 +66,19 @@ Uses SQL joins and aggregations to create ten analytical tables in `gold.db`, in
 
 ### 4. Serving - Load and expose
 
-Loads the Gold tables into `healthcare.db`, adds constraints and indexes, and exposes a REST API using FastAPI. [Documentation](serving/README.md).
+Loads the Gold tables into PostgreSQL and exposes a REST API using FastAPI. See the [Serving](serving/README.md) and [PostgreSQL](postgres/README.md) documentation.
 
 ## Technology stack
 
-Python 3.12 · JSON · SQLite · SQL · FastAPI · Docker · Docker Compose · GitHub
+Python 3.12 · JSON · SQLite · PostgreSQL · SQL · FastAPI · Docker · Docker Compose · GitHub
 
 ## Getting started
 
 **Requirements:** Git, Docker with Compose v2, internet access and the original datasets published in the specified GitHub release. Python is not required on the host machine.
 
-From the root of the cloned repository:
+From the root of the cloned repository, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a password for your local database. Use the same password when restarting with the existing PostgreSQL volume.
 
 ```bash
-git switch main
-git pull origin main
 docker compose up --build -d
 ```
 
@@ -91,7 +89,7 @@ docker compose logs -f
 docker compose ps -a
 ```
 
-Bronze, Silver and Gold should finish with `Exited (0)`. Serving should remain running. Open [Swagger UI](http://localhost:8000/docs) once the API is ready.
+Bronze, Silver and Gold should finish with `Exited (0)`. PostgreSQL and Serving should show `healthy`. Open [Swagger UI](http://localhost:8000/docs) once the API is ready.
 
 To stop the pipeline:
 
@@ -99,7 +97,7 @@ To stop the pipeline:
 docker compose down
 ```
 
-Generated data remains in `data/` and is excluded from Git. Repeating the startup command performs a full refresh without accumulating duplicates.
+Generated files remain in `data/` and database contents remain in the `postgres_data` volume. Stopping and starting the stack runs a full refresh that replaces the loaded tables without duplicating rows.
 
 ## REST API
 
@@ -136,7 +134,9 @@ docker compose build
 docker compose run --rm --no-deps bronze python -m unittest discover -v
 docker compose run --rm --no-deps silver python -m unittest discover -v
 docker compose run --rm --no-deps gold python -m unittest discover -v
-docker compose run --rm --no-deps serving python -m unittest discover -v
+docker compose run --rm --no-deps -e MEDIFLOW_DATABASE=sqlite serving python -m unittest -v test_api test_load
+docker compose up -d --wait postgres
+docker compose run --rm --no-deps serving python -m unittest -v postgres.test_api postgres.test_load
 ```
 
 ## Disclaimer
