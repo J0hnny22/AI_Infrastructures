@@ -1,6 +1,8 @@
 # Bronze — Joan-Enric
 
-`extract.py` retrieves both public GitHub release assets through HTTP, retries failures, and checks SHA-256, byte size and JSON record count. JSON validation parses one file at a time. Allocate at least 4 GB RAM for Docker overall.
+`extract.py` retrieves both public GitHub release assets through HTTP and checks SHA-256, byte size and JSON record count. JSON validation parses one file at a time. Allocate at least 4 GB RAM for Docker overall.
+
+Bronze allows three attempts per asset, each with a 120-second socket timeout. It retries timeouts, temporary DNS and connection errors, interrupted reads, and HTTP `408`, `429`, `500`, `502`, `503` and `504`. The usual waits are two and four seconds. A valid `Retry-After` delay or UTC date can increase the wait. If the server requests a wait above 60 seconds, the run stops with a clear error. Permanent HTTP errors and validation failures stop immediately.
 
 Each successful run publishes the unmodified files and `manifest.json` together in `data/bronze/snapshots/<run-id>/`. The ID starts with the UTC completion timestamp. Earlier snapshots remain available if a download fails. Silver selects the latest completed snapshot by default and can still read the old flat Bronze folder when no snapshots exist.
 
