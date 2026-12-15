@@ -29,6 +29,6 @@ def main():
             assert db.execute(f'SELECT COUNT(*) FROM {t} WHERE {col}<0 OR {col}>100').fetchone()[0]==0
         db.commit()
     db.close(); tmp.replace(OUT/'gold.db')
-    manifest.write_text(json.dumps({'status':'success','schema_version':1,'upstream_ingested_at':upstream['upstream_ingested_at'],'tables':counts},indent=2))
+    manifest.write_text(json.dumps({'status':'success','schema_version':1,'upstream_ingested_at':upstream['upstream_ingested_at'],'bronze_run_id':upstream.get('bronze_run_id'),'tables':counts},indent=2))
     print(json.dumps(counts,indent=2))
 if __name__=='__main__': main()

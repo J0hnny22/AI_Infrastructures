@@ -62,7 +62,7 @@ The datasets contain symptoms, medical history, diagnoses, vital signs, test res
 
 ### 1. Bronze - Extract and preserve
 
-Downloads the original JSON files via HTTP and verifies their checksums, sizes and record counts. [Documentation](bronze/README.md).
+Downloads the original JSON files, verifies their checksums, sizes and record counts, and keeps each run in a dated folder. [Snapshots and offline replay](bronze/README.md).
 
 ### 2. Silver - Clean and validate
 

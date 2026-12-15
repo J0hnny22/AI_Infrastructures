@@ -167,19 +167,38 @@ class Cleaner:
         self.insert('events',(k,enc,patient,self.date('events',k,'event_time',r.get('event_time')),kind,text(meta.get('source_system')),encoded(p),revision(meta.get('correction_seq'))))
         return True
 
-def main():
-    OUT.mkdir(parents=True,exist_ok=True); manifest=OUT/'manifest.json'; manifest.unlink(missing_ok=True)
-    upstream=json.loads((IN/'manifest.json').read_text()); assert upstream['status']=='success'
+def bronze_input():
+    snapshots = IN / 'snapshots'
+    run_id = os.getenv('BRONZE_RUN_ID')
+    run_pattern = r'[0-9]{8}T[0-9]{12}Z-[a-z0-9_]+'
+    if not run_id and snapshots.is_dir():
+        run_id = max(
+            (p.name for p in snapshots.iterdir() if p.is_dir() and re.fullmatch(run_pattern, p.name)),
+            default=None,
+        )
+    if run_id and not re.fullmatch(run_pattern, run_id):
+        raise ValueError(f'Invalid Bronze run ID: {run_id}')
+    directory = snapshots / run_id if run_id else IN
+    upstream = json.loads((directory / 'manifest.json').read_text(encoding='utf-8'))
+    expected = {'synthetic_clinical_encounters_raw.json', 'synthetic_clinical_events_raw.json'}
+    filenames = [f['filename'] for f in upstream['files']]
+    if upstream['status'] != 'success' or upstream.get('run_id') != run_id or sorted(filenames) != sorted(expected):
+        raise ValueError('Invalid Bronze manifest')
     for f in upstream['files']:
-        with (IN/f['filename']).open('rb') as stream:
+        with (directory/f['filename']).open('rb') as stream:
             if hashlib.file_digest(stream,'sha256').hexdigest()!=f['sha256']: raise ValueError('Bronze checksum mismatch')
+    return directory, upstream
+
+def main():
+    directory, upstream = bronze_input()
+    OUT.mkdir(parents=True,exist_ok=True); manifest=OUT/'manifest.json'; manifest.unlink(missing_ok=True)
     tmp=OUT/'silver.tmp.db'; tmp.unlink(missing_ok=True)
     with sqlite3.connect(tmp) as db, (OUT/'quality_issues.jsonl').open('w',encoding='utf-8') as issues, (OUT/'quarantine.jsonl').open('w',encoding='utf-8') as quarantine:
         db.execute('PRAGMA foreign_keys=ON'); db.executescript(SCHEMA); c=Cleaner(db,issues,quarantine); patients={}
-        with (IN/'synthetic_clinical_encounters_raw.json').open(encoding='utf-8') as f: rows=json.load(f)
+        with (directory/'synthetic_clinical_encounters_raw.json').open(encoding='utf-8') as f: rows=json.load(f)
         for r in c.dedup(rows,'encounters','encounter_id'): patients[ident(r['encounter_id'])]=c.encounter(r)
         del rows
-        with (IN/'synthetic_clinical_events_raw.json').open(encoding='utf-8') as f: rows=json.load(f)
+        with (directory/'synthetic_clinical_events_raw.json').open(encoding='utf-8') as f: rows=json.load(f)
         accepted=sum(c.event(r,patients) for r in c.dedup(rows,'events','event_id')); del rows
         for dataset,n in [('encounters',len(patients)),('events',accepted)]:
             s=c.stats[dataset]; s['accepted_records']=n; s['quarantined_records']=s['input_records']-s['duplicate_rows_removed']-n
@@ -189,7 +208,7 @@ def main():
         db.commit()
     db.close(); tmp.replace(OUT/'silver.db')
     (OUT/'quality_report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
-    manifest.write_text(json.dumps({'status':'success','schema_version':1,'upstream_ingested_at':upstream['ingested_at'],'tables':tables},indent=2),encoding='utf-8')
+    manifest.write_text(json.dumps({'status':'success','schema_version':1,'upstream_ingested_at':upstream['ingested_at'],'bronze_run_id':upstream.get('run_id'),'tables':tables},indent=2),encoding='utf-8')
     print(json.dumps(report,indent=2))
 
 if __name__=='__main__': main()

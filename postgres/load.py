@@ -93,6 +93,7 @@ def load_database():
                 'status': 'success',
                 'schema_version': SCHEMA_VERSION,
                 'upstream_ingested_at': manifest['upstream_ingested_at'],
+                'bronze_run_id': manifest.get('bronze_run_id'),
                 'tables': counts,
             }
             pending_report.write_text(json.dumps(report, indent=2), encoding='utf-8')

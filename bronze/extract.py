@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import os
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,8 +28,8 @@ def validate(path, expected):
         raise ValueError(f'Invalid records: {path.name}')
     return {'records': count, 'size_bytes': size, 'sha256': actual}
 
-def download(name, expected):
-    target = OUT / name
+def download(directory, name, expected):
+    target = directory / name
     part = target.with_suffix('.json.part')
     url = f'{BASE}/{name}'
     for attempt in range(1, 4):
@@ -49,15 +50,23 @@ def download(name, expected):
             time.sleep(2 ** attempt)
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    manifest = OUT / 'manifest.json'
-    manifest.unlink(missing_ok=True)
-    files = [download(name, expected) for name, expected in FILES.items()]
-    result = {'status': 'success', 'dataset_version': 'v1.0.0', 'ingested_at': datetime.now(timezone.utc).isoformat(), 'files': files}
-    tmp = manifest.with_suffix('.tmp')
-    tmp.write_text(json.dumps(result, indent=2), encoding='utf-8')
-    tmp.replace(manifest)
-    logging.info('Bronze complete: %s records', sum(x['records'] for x in files))
+    snapshots = OUT / 'snapshots'
+    snapshots.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.pending-', dir=snapshots) as temporary:
+        pending = Path(temporary)
+        files = [download(pending, name, expected) for name, expected in FILES.items()]
+        finished = datetime.now(timezone.utc)
+        run_id = finished.strftime('%Y%m%dT%H%M%S%fZ') + '-' + pending.name.removeprefix('.pending-')
+        result = {
+            'status': 'success',
+            'dataset_version': 'v1.0.0',
+            'ingested_at': finished.isoformat(),
+            'run_id': run_id,
+            'files': files,
+        }
+        (pending / 'manifest.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
+        pending.rename(snapshots / run_id)
+    logging.info('Bronze snapshot %s: %s records from %s', run_id, sum(x['records'] for x in files), BASE)
 
 if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
