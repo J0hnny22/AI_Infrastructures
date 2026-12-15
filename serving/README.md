@@ -7,3 +7,5 @@ Test: `docker run --rm mediflow-serving python -m unittest discover -v`.
 
 The standalone Serving image uses the SQLite loader above. In Compose, Serving connects to the dedicated [PostgreSQL service](../postgres/README.md). The API routes are shared by both database backends.
 
+The Dockerfile pins the Python base image by digest. [requirements.txt](requirements.txt) locks the direct and transitive Python dependencies used by Serving and its tests. The build installs the listed versions and runs `pip check`. Update the affected pins together when changing a dependency.
+
