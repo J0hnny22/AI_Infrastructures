@@ -50,6 +50,7 @@ services:
       PGPASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     volumes:
       - ./postgres:/app/postgres:ro
+      - ./dashboard:/app/dashboard:ro
       - "${MEDIFLOW_DATA_DIR:-./data}/gold:/data/gold:ro"
       - "${MEDIFLOW_DATA_DIR:-./data}/serving:/data/serving"
     ports:

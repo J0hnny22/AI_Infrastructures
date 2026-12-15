@@ -99,3 +99,8 @@ def overview():
 @app.get('/quality')
 def quality(): return result(rows('SELECT * FROM quality_metrics ORDER BY dataset,metric'))
 
+
+if Path(__file__).with_name('dashboard').is_dir():
+    from dashboard.routes import add_dashboard
+    add_dashboard(app, rows, DatabaseError)
+

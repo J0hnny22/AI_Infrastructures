@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediFlow | Clinical encounters</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/dashboard-assets/dashboard.css">
+  <script type="module" src="/dashboard-assets/dashboard.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="MediFlow home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>MediFlow</span>
+      </a>
+      <a class="docs-link" href="/docs">API docs <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="intro">
+      <div>
+        <h1>Clinical encounter dashboard</h1>
+        <p>Explore visit patterns, documented diagnoses, and facility activity in synthetic data.</p>
+      </div>
+      <div class="date-range" id="date-range" hidden>
+        <span>Data coverage</span>
+        <strong id="date-label"></strong>
+      </div>
+    </div>
+
+    <div class="state" id="overview-state" role="status" aria-live="polite">
+      <p id="overview-message">Loading dashboard data…</p>
+      <button id="retry-dashboard" type="button" hidden>Try again</button>
+    </div>
+    <noscript><p class="state">Enable JavaScript to view the dashboard charts.</p></noscript>
+
+    <div id="dashboard" hidden>
+      <dl class="metrics" aria-label="Dataset summary">
+        <div>
+          <dt>Encounters</dt>
+          <dd id="metric-encounters">—</dd>
+        </div>
+        <div>
+          <dt>Known facilities</dt>
+          <dd id="metric-facilities">—</dd>
+        </div>
+        <div>
+          <dt>Visits with a valid duration</dt>
+          <dd id="metric-durations">—</dd>
+        </div>
+      </dl>
+
+      <div class="top-grid">
+        <section class="panel" aria-labelledby="trend-title">
+          <div class="panel-heading">
+            <div>
+              <h2 id="trend-title">Encounter volume</h2>
+              <p>How does the number of visits change over time?</p>
+            </div>
+            <label class="filter">
+              <span>Facility</span>
+              <select id="facility"></select>
+            </label>
+          </div>
+          <canvas id="trend-chart" role="img" aria-label="Monthly encounter volume. Exact values are in the monthly counts table." hidden></canvas>
+          <p class="empty" id="trend-empty" hidden>No dated encounters for this selection.</p>
+          <div class="chart-footer">
+            <p class="chart-note" id="trend-note" aria-live="polite"></p>
+            <details id="trend-details" hidden>
+              <summary>Monthly counts</summary>
+              <table>
+                <thead><tr><th scope="col">Month</th><th scope="col">Encounters</th></tr></thead>
+                <tbody id="trend-table"></tbody>
+              </table>
+            </details>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="diagnoses-title">
+          <h2 id="diagnoses-title">Working diagnoses</h2>
+          <p class="chart-intro">Which diagnoses are documented alongside a symptom?</p>
+          <label class="filter symptom-filter">
+            <span>Symptom</span>
+            <select id="symptom"></select>
+          </label>
+          <p class="empty" id="diagnosis-message" role="status" hidden></p>
+          <button id="retry-diagnoses" type="button" hidden>Try again</button>
+          <ul class="bars diagnosis-bars" id="diagnoses" aria-label="Working diagnoses by share of encounters"></ul>
+          <p class="chart-note" id="diagnosis-note" aria-live="polite"></p>
+        </section>
+      </div>
+
+      <section class="panel facilities" aria-labelledby="facilities-title">
+        <h2 id="facilities-title">Facility comparison</h2>
+        <p class="chart-intro">How do dispositions and visit durations vary by facility?</p>
+        <div class="facility-grid">
+          <div>
+            <h3>Disposition share</h3>
+            <ul class="legend" id="disposition-legend" aria-label="Disposition categories"></ul>
+            <div id="dispositions"></div>
+          </div>
+          <div>
+            <h3>Mean visit duration</h3>
+            <p class="chart-note">Minutes per visit with a valid duration.</p>
+            <ul class="bars duration-bars" id="durations"></ul>
+          </div>
+        </div>
+        <details id="disposition-details">
+          <summary>Disposition counts</summary>
+          <div class="table-wrap">
+            <table id="disposition-table"></table>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <footer>Synthetic dataset for academic analysis. Documented associations do not provide clinical guidance.</footer>
+  </main>
+</body>
+</html>

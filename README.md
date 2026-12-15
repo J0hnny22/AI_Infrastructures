@@ -9,6 +9,14 @@ MediFlow is an academic data engineering project that implements an end-to-end *
 - Malena Nieto
 - Héctor Núñez Carpio
 
+## Dashboard questions
+
+What patterns in documented symptoms, working diagnoses, and facility activity appear in cleaned synthetic encounters?
+
+- Which working diagnoses are most frequently documented alongside a selected symptom?
+- How do patient dispositions and visit durations vary by facility?
+- How does encounter volume change over time across facilities?
+
 ## Architecture
 
 ```mermaid
@@ -17,7 +25,7 @@ flowchart TD
     B[Container 1: Bronze - Extraction] -->|Raw JSON and manifest| V
     V[Container 2: Silver - Cleaning] -->|silver.db and quality reports| G
     G[Container 3: Gold - Analytics] -->|gold.db and manifest| L
-    L[Container 4: Serving - Loading and API] --> A[FastAPI REST API / Swagger UI]
+    L[Container 4: Serving - Loading and API] --> A[Dashboard and FastAPI REST API]
     L --> D[(Container 5: PostgreSQL)]
     classDef bronze fill:#a56b46,color:#fff,stroke:#855132
     classDef silver fill:#697887,color:#fff,stroke:#536170
@@ -66,7 +74,7 @@ Uses SQL joins and aggregations to create ten analytical tables in `gold.db`, in
 
 ### 4. Serving - Load and expose
 
-Loads the Gold tables into PostgreSQL and exposes a REST API using FastAPI. See the [Serving](serving/README.md) and [PostgreSQL](postgres/README.md) documentation.
+Loads the Gold tables into PostgreSQL and serves a dashboard and REST API through FastAPI. See the [Serving](serving/README.md), [PostgreSQL](postgres/README.md), and [dashboard](dashboard/README.md) documentation.
 
 ## Technology stack
 
@@ -89,7 +97,7 @@ docker compose logs -f
 docker compose ps -a
 ```
 
-Bronze, Silver and Gold should finish with `Exited (0)`. PostgreSQL and Serving should show `healthy`. Open [Swagger UI](http://localhost:8000/docs) once the API is ready.
+Bronze, Silver and Gold should finish with `Exited (0)`. PostgreSQL and Serving should show `healthy`. Open the [dashboard](http://localhost:8000/) or [Swagger UI](http://localhost:8000/docs) once Serving is ready.
 
 To stop the pipeline:
 
@@ -135,6 +143,7 @@ docker compose run --rm --no-deps bronze python -m unittest discover -v
 docker compose run --rm --no-deps silver python -m unittest discover -v
 docker compose run --rm --no-deps gold python -m unittest discover -v
 docker compose run --rm --no-deps -e MEDIFLOW_DATABASE=sqlite serving python -m unittest -v test_api test_load
+docker compose run --rm --no-deps serving python -m unittest -v dashboard.test_dashboard
 docker compose up -d --wait postgres
 docker compose run --rm --no-deps serving python -m unittest -v postgres.test_api postgres.test_load
 ```
