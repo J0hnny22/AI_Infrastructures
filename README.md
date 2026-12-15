@@ -9,6 +9,29 @@ MediFlow is an academic data engineering project that implements an end-to-end *
 - Malena Nieto
 - Héctor Núñez Carpio
 
+## Getting started
+
+You’ll need Git, Docker running with Compose v2, and internet access for the first build and dataset download.
+
+From the repository root at the submitted version, copy the environment template on your first run.
+
+```bash
+cp .env.example .env
+```
+
+In `.env`, set `POSTGRES_PASSWORD` for the local database and `PATIENT_PSEUDONYM_KEY` to a private random value for Silver. Keep both values for repeat runs. [Silver privacy policy](silver/README.md)
+
+```bash
+docker compose up --build -d
+docker compose ps -a
+```
+
+Bronze, Silver and Gold should finish with `Exited (0)`. PostgreSQL and Serving should show `healthy`. The first run downloads about 196 MB of source data and can take several minutes. Use `docker compose logs -f` to follow the run and Ctrl+C to stop following the logs.
+
+Open the [dashboard](http://localhost:8000/), [health endpoint](http://localhost:8000/health), or [Swagger UI](http://localhost:8000/docs).
+
+Use `docker compose down` to stop the stack. Generated files stay in `data/`, and PostgreSQL keeps its data in the `postgres_data` volume. Starting the stack again refreshes the loaded tables without duplicating rows.
+
 ## Dashboard questions
 
 What patterns in documented symptoms, working diagnoses, and facility activity appear in cleaned synthetic encounters?
@@ -60,52 +83,76 @@ The datasets contain symptoms, medical history, diagnoses, vital signs, test res
 
 ## Medallion layers
 
+The excerpts below follow the same synthetic encounter through all three layers.
+
 ### 1. Bronze - Extract and preserve
 
-Downloads the original JSON files, verifies their checksums, sizes and record counts, and keeps each run in a dated folder. [Snapshots and offline replay](bronze/README.md).
+Bronze keeps each verified download in `data/bronze/snapshots/<run-id>/`. This excerpt from `synthetic_clinical_encounters_raw.json` shows the original date format and disposition spelling. [Bronze guide](bronze/README.md)
+
+```json
+{
+  "encounter_id": "ENC-SYN-0000848",
+  "visit": {
+    "arrived_at": "23/10/2026 12:52",
+    "departed_at": "2026-10-23T14:52:00Z"
+  },
+  "clinical": {"disposition": "unkown"}
+}
+```
 
 ### 2. Silver - Clean and validate
 
-Removes duplicates, normalizes values and units, validates relationships and quarantines invalid records. Produces `silver.db` and data quality reports. [Documentation](silver/README.md).
+Silver deduplicates, normalizes and validates records, and pseudonymizes patient IDs. The `encounters` table in `data/silver/silver.db` contains the normalized UTC timestamps and disposition. [Silver guide](silver/README.md)
+
+```json
+{
+  "encounter_id": "ENC-SYN-0000848",
+  "arrived_at": "2026-10-23T12:52:00Z",
+  "departed_at": "2026-10-23T14:52:00Z",
+  "disposition": "unknown"
+}
+```
 
 ### 3. Gold - Enrich and aggregate
 
-Uses SQL joins and aggregations to create ten analytical tables in `gold.db`, including encounter summaries, symptom-diagnosis associations and facility statistics. [Documentation](gold/README.md).
+Gold creates ten analytical tables in `data/gold/gold.db`. This `encounter_summary` excerpt shows the visit date, duration and linked event count. [Gold guide](gold/README.md)
 
-### 4. Serving - Load and expose
+```json
+{
+  "encounter_id": "ENC-SYN-0000848",
+  "visit_date": "2026-10-23",
+  "visit_duration_minutes": 120.0,
+  "event_count": 3
+}
+```
+
+## Serving
 
 Loads the Gold tables into PostgreSQL and serves a dashboard and REST API through FastAPI. See the [Serving](serving/README.md), [PostgreSQL](postgres/README.md), and [dashboard](dashboard/README.md) documentation.
+
+Once Serving is healthy, open [encounter ENC-SYN-0000848](http://localhost:8000/encounters/ENC-SYN-0000848) to see the loaded summary and its event details.
 
 ## Technology stack
 
 Python 3.12 · JSON · SQLite · PostgreSQL · SQL · FastAPI · Docker · Docker Compose · GitHub
 
-## Getting started
+## Offline replay
 
-**Requirements:** Git, Docker with Compose v2, internet access and the original datasets published in the specified GitHub release. Python is not required on the host machine.
-
-From the root of the cloned repository, copy `.env.example` to `.env`. Set `POSTGRES_PASSWORD` for the local database and `PATIENT_PSEUDONYM_KEY` to a private random value for Silver. Keep both values for repeat runs. [Silver privacy policy](silver/README.md).
+Use the Compose project that built the Silver and Gold images, the configured `.env`, and a complete Bronze snapshot. Use the same `PATIENT_PSEUDONYM_KEY` to reproduce the same patient pseudonyms. Replace `RUN_ID` with the folder name under `data/bronze/snapshots/`.
 
 ```bash
-docker compose up --build -d
+docker compose run --rm --no-deps --pull never -e BRONZE_RUN_ID=RUN_ID silver
 ```
 
-Monitor logs and check service status:
+After Silver exits successfully, run Gold.
 
 ```bash
-docker compose logs -f
-docker compose ps -a
+docker compose run --rm --no-deps --pull never gold
 ```
 
-Bronze, Silver and Gold should finish with `Exited (0)`. PostgreSQL and Serving should show `healthy`. Open the [dashboard](http://localhost:8000/) or [Swagger UI](http://localhost:8000/docs) once Serving is ready.
+Silver and Gold rebuild from the saved files without downloading anything. Confirm the selected `bronze_run_id` in `data/silver/manifest.json` and `data/gold/manifest.json`.
 
-To stop the pipeline:
-
-```bash
-docker compose down
-```
-
-Generated files remain in `data/` and database contents remain in the `postgres_data` volume. Stopping and starting the stack runs a full refresh that replaces the loaded tables without duplicating rows.
+Replay refreshes the Silver and Gold outputs. To keep your current outputs, set `MEDIFLOW_DATA_DIR` in your shell to a separate directory and copy the snapshot into its `bronze/snapshots/` folder. To refresh the database from the rebuilt Gold output, follow the [PostgreSQL refresh instructions](postgres/README.md#tests-and-refresh).
 
 ## REST API
 
