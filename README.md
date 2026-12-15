@@ -84,7 +84,7 @@ Python 3.12 · JSON · SQLite · PostgreSQL · SQL · FastAPI · Docker · Docke
 
 **Requirements:** Git, Docker with Compose v2, internet access and the original datasets published in the specified GitHub release. Python is not required on the host machine.
 
-From the root of the cloned repository, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a password for your local database. Use the same password when restarting with the existing PostgreSQL volume.
+From the root of the cloned repository, copy `.env.example` to `.env`. Set `POSTGRES_PASSWORD` for the local database and `PATIENT_PSEUDONYM_KEY` to a private random value for Silver. Keep both values for repeat runs. [Silver privacy policy](silver/README.md).
 
 ```bash
 docker compose up --build -d

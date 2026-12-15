@@ -7,6 +7,8 @@ services:
       - "${MEDIFLOW_DATA_DIR:-./data}/bronze:/data/bronze"
   silver:
     build: ./silver
+    environment:
+      PATIENT_PSEUDONYM_KEY: "${PATIENT_PSEUDONYM_KEY:-}"
     depends_on:
       bronze:
         condition: service_completed_successfully
