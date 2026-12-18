@@ -4,31 +4,66 @@ services:
     environment:
       SOURCE_BASE_URL: https://github.com/J0hnny22/synthetic-healthcare-data/releases/download/v1.0.0
     volumes:
-      - ./data/bronze:/data/bronze
+      - "${MEDIFLOW_DATA_DIR:-./data}/bronze:/data/bronze"
   silver:
     build: ./silver
+    environment:
+      PATIENT_PSEUDONYM_KEY: "${PATIENT_PSEUDONYM_KEY:-}"
     depends_on:
       bronze:
         condition: service_completed_successfully
     volumes:
-      - ./data/bronze:/data/bronze:ro
-      - ./data/silver:/data/silver
+      - "${MEDIFLOW_DATA_DIR:-./data}/bronze:/data/bronze:ro"
+      - "${MEDIFLOW_DATA_DIR:-./data}/silver:/data/silver"
   gold:
     build: ./gold
     depends_on:
       silver:
         condition: service_completed_successfully
     volumes:
-      - ./data/silver:/data/silver:ro
-      - ./data/gold:/data/gold
+      - "${MEDIFLOW_DATA_DIR:-./data}/silver:/data/silver:ro"
+      - "${MEDIFLOW_DATA_DIR:-./data}/gold:/data/gold"
+  postgres:
+    build: ./postgres
+    environment:
+      POSTGRES_DB: mediflow
+      POSTGRES_USER: mediflow
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      POSTGRES_INITDB_ARGS: --locale=C.UTF-8
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mediflow", "-d", "mediflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
   serving:
     build: ./serving
     depends_on:
       gold:
         condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    environment:
+      MEDIFLOW_DATABASE: postgres
+      PGHOST: postgres
+      PGDATABASE: mediflow
+      PGUSER: mediflow
+      PGPASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     volumes:
-      - ./data/gold:/data/gold:ro
-      - ./data/serving:/data/serving
+      - ./postgres:/app/postgres:ro
+      - ./dashboard:/app/dashboard:ro
+      - "${MEDIFLOW_DATA_DIR:-./data}/gold:/data/gold:ro"
+      - "${MEDIFLOW_DATA_DIR:-./data}/serving:/data/serving"
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${MEDIFLOW_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+
+volumes:
+  postgres_data:
 
